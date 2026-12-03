@@ -22,9 +22,10 @@ import os
 import subprocess
 import sys
 
-from flask import Flask, Response, abort, render_template, request, stream_with_context
+from flask import Flask, Response, abort, g, render_template, request, stream_with_context
 
-from lib import security
+from lib import run_log, security
+from lib.agol_to_agol import parse_request as parse_agol2agol
 from lib.agol_to_pg import agol_to_pg
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -76,6 +77,33 @@ def validate_api_key():
     supplied = _supplied_api_key() or ''
     if not hmac.compare_digest(supplied.encode(), API_KEY.encode()):
         abort(403)
+
+
+# Endpoints whose runs are not recorded in the run history.
+_UNRECORDED = {'', 'digest', 'static'}
+
+
+@app.before_request
+def start_run_record():
+    """Runs after the API key check, so rejected keys (403) are never recorded."""
+    endpoint = request.path.strip('/').split('/')[0]
+    if endpoint not in _UNRECORDED:
+        g.run_entry = run_log.base_entry(endpoint, request.values.to_dict())
+
+
+@app.after_request
+def finish_run_record(response):
+    entry = g.pop('run_entry', None)
+    if entry is None:
+        return response
+    if response.is_streamed:
+        response.response = run_log.watch_stream(response.response, entry)
+    elif response.status_code >= 400:
+        run_log.record_response(entry, response.status_code, response.get_data(as_text=True))
+    else:
+        entry.update(status='ok', http_status=response.status_code)
+        run_log.record(entry)
+    return response
 
 
 def _stream_command(command, label):
@@ -154,6 +182,29 @@ def run_pg_to_agol_script():
         command += ['--portal_url', security.layer_url(portal_url)]
 
     return _stream_command(command, 'pg2agol')
+
+
+@app.route('/agol2agol', methods=['GET', 'POST'])
+def agol2agol():
+    """Copy features from one ArcGIS layer to another. See lib/agol_to_agol.py."""
+    command = [sys.executable, '-m', 'lib.agol_to_agol'] + parse_agol2agol(_param)
+    return _stream_command(command, 'agol2agol')
+
+
+@app.route('/digest', methods=['POST'])
+def digest():
+    """Email the summary of the last 24 hours of runs (dry_run=yes returns it instead)."""
+    hours = _param('hours', '24')
+    if not hours.isdigit() or not 1 <= int(hours) <= 24 * 31:
+        return Response('hours must be an integer from 1 to 744', status=400)
+    dry_run = (_param('dry_run') or '').lower() in ('yes', 'true', '1')
+    try:
+        subject, body, sent = run_log.digest(int(hours), dry_run)
+    except Exception as e:  # pylint: disable=broad-exception-caught
+        logging.error("Digest failed: %s", e)
+        return Response(f'Digest not sent: {e}', status=502)
+    status = 'sent' if sent else 'not sent'
+    return Response(f'{subject}\n({status})\n\n{body}\n', mimetype='text/plain')
 
 
 @app.route('/backup', methods=['GET', 'POST'])
