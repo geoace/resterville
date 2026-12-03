@@ -31,8 +31,8 @@ COPY . /app
 
 # Run as an unprivileged user. /app/env is written at startup (pg_service.conf).
 RUN useradd --system --uid 10001 --home-dir /app --shell /usr/sbin/nologin resterville \
-    && mkdir -p /app/env \
-    && chown -R resterville:resterville /app/env \
+    && mkdir -p /app/env /app/logs/runs \
+    && chown -R resterville:resterville /app/env /app/logs \
     && chmod 0755 /app/entrypoint.sh
 
 USER resterville

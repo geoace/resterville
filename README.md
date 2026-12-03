@@ -125,6 +125,28 @@ A profile's token is only sent to ArcGIS Online, that profile's portal host and 
 
 Not handled: related tables and relationship classes, schema creation (the target layer must exist), and string, domain or length mismatches beyond the warnings printed at the start.
 
+## Run history and daily digest
+Every call is recorded under `RUN_LOG_DIR` (default `/app/logs/runs`, one small JSON file per run): endpoint, parameters (keys, tokens and passwords stripped), status (`ok`, `failed`, `aborted` if the stream was cut off, `rejected` for 400s), duration, and the last 40 lines of output. Calls with a wrong API key are not recorded. Mount a volume at `/app/logs` so history survives container restarts (on Cloud Run, a Cloud Storage volume mount works). `RUN_LOG=off` turns recording off; `RUN_LOG_RETENTION_DAYS` (default 30) sets how long it is kept.
+
+Once a day, send the digest: one email listing every failed job from the last 24 hours (a job that failed every hour appears once, with its run times and last output), plus counts per endpoint.
+
+```shell
+# cron on the Docker host, 7:05 every morning
+5 7 * * * docker exec resterville python -m lib.run_log digest
+# or over HTTP (e.g. Cloud Scheduler)
+curl -X POST -H "X-API-Key: $API_KEY" https://YOUR-SERVICE/digest
+```
+
+`dry_run=yes` (or `--dry_run`) returns the digest without sending it. The digest is sent on clean days too, so a missing email means the service or the scheduler is down; set `DIGEST_SEND_WHEN_CLEAN=no` to send only when something failed.
+
+| Variable | |
+|---|---|
+| `DIGEST_TO` | Comma-separated recipients |
+| `SMTP_HOST`, `SMTP_PORT` | e.g. `smtp.gmail.com`, `587` (STARTTLS). Set `SMTP_SSL=yes` for port 465. |
+| `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | For Google Workspace, an app password or `smtp-relay.gmail.com` |
+| `DIGEST_TZ` | Time zone for times in the email (default `America/New_York`) |
+| `DIGEST_NAME` | Name in the subject line (default `RESTerville`), e.g. to tell servers apart |
+
 # Updating dependencies
 The image installs `requirements.lock`, which pins every package with hashes. After editing `requirements.txt`, or to pick up security fixes:
 

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Run history and daily digest (new)
+- Every endpoint call is recorded to `RUN_LOG_DIR` with its status, exit code, duration, sanitized parameters and the end of its output. Streams cut off before `__EXIT_CODE__` are recorded as `aborted`; 400s as `rejected`.
+- `python -m lib.run_log digest` and `POST /digest` email a daily summary of failures, grouped by job, over SMTP. Sent on clean days too unless `DIGEST_SEND_WHEN_CLEAN=no`.
+- The Dockerfile creates `/app/logs` for the unprivileged user.
+
 ### agol2agol (new)
 - `/agol2agol` copies features between ArcGIS Online and Enterprise layers over REST: `append`, `truncate` (scoped by `target_where`) and `upsert` (with optional `delete_missing`) modes.
 - Source filtering with the standard `/query` parameters (`where`, `geometry`, `spatialRel`, `time`, `objectIds`, `gdbVersion`, ...).
