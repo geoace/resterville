@@ -46,4 +46,4 @@ ENTRYPOINT ["/app/entrypoint.sh"]
 # gunicorn binds to $PORT (Cloud Run sets it; defaults to 8080 here).
 # --timeout 0: syncs stream for a long time; Cloud Run's request timeout is the limit.
 # No access log: request URLs can carry api_key in the query string.
-CMD ["sh", "-c", "exec gunicorn --bind 0.0.0.0:${PORT:-8080} --workers 1 --threads 8 --timeout 0 app:app"]
+CMD ["sh", "-c", "exec gunicorn --bind 0.0.0.0:${PORT:-8080} --workers 1 --threads 8 --timeout 0 --no-control-socket app:app"]

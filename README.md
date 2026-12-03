@@ -9,7 +9,7 @@ Once we complete feature testing, we'll make the repository publicly accessible 
 `git clone https://github.com/geoace/resterville.git`
 
 #### Create a copy of the .env-template file and modify it according to your needs
-`cp env/.env-template env/.env`
+`cp env/.env-template env/.env && chmod 600 env/.env`
 
 `nano env/.env`
 
