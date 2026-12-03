@@ -25,6 +25,7 @@ import sys
 from flask import Flask, Response, abort, render_template, request, stream_with_context
 
 from lib import security
+from lib.agol_to_agol import parse_request as parse_agol2agol
 from lib.agol_to_pg import agol_to_pg
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -154,6 +155,13 @@ def run_pg_to_agol_script():
         command += ['--portal_url', security.layer_url(portal_url)]
 
     return _stream_command(command, 'pg2agol')
+
+
+@app.route('/agol2agol', methods=['GET', 'POST'])
+def agol2agol():
+    """Copy features from one ArcGIS layer to another. See lib/agol_to_agol.py."""
+    command = [sys.executable, '-m', 'lib.agol_to_agol'] + parse_agol2agol(_param)
+    return _stream_command(command, 'agol2agol')
 
 
 @app.route('/backup', methods=['GET', 'POST'])

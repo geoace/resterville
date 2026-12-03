@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### agol2agol (new)
+- `/agol2agol` copies features between ArcGIS Online and Enterprise layers over REST: `append`, `truncate` (scoped by `target_where`) and `upsert` (with optional `delete_missing`) modes.
+- Source filtering with the standard `/query` parameters (`where`, `geometry`, `spatialRel`, `time`, `objectIds`, `gdbVersion`, ...).
+- Field matching by name with `field_map`, `exclude` and `static_values`; attachments; `preserve_globalids`; `dry_run`; `rollback`.
+- Named credential profiles (`ARCGIS_<NAME>_*`) for cross-org and Enterprise copies. `security.token_allowed` accepts a profile's extra hosts.
+
 ## - 2026-11-10
 
 ### Security

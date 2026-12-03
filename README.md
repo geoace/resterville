@@ -81,6 +81,50 @@ Responses are streamed, so the HTTP status is 200 once the job starts. The last 
 
 ArcGIS tokens are only sent to ArcGIS Online, `ARCGIS_PORTAL_URL`, and hosts listed in `ARCGIS_TOKEN_HOSTS`.
 
+## /agol2agol
+Copies features from one ArcGIS layer or table to another (ArcGIS Online or Enterprise, either direction) over REST, with no database in between.
+
+```shell
+curl -H "X-API-Key: $API_KEY" -X POST "https://YOUR-SERVICE.run.app/agol2agol" \
+  --data-urlencode "source_url=https://services1.arcgis.com/.../FeatureServer/0" \
+  --data-urlencode "target_url=https://services2.arcgis.com/.../FeatureServer/0" \
+  --data-urlencode "where=STATUS='Active'" \
+  -d mode=upsert -d upsert_key=FACILITYID -d attachments=yes -d dry_run=yes
+```
+
+| Parameter | Default | |
+|---|---|---|
+| `source_url`, `target_url` | required | Layer URLs (`.../FeatureServer/0`). Must be different layers. |
+| `source_auth` | `auto` | `auto` reads anonymously and uses the `default` profile only if the service asks for a token. `none`, or a profile name to always send that profile's token. |
+| `target_auth` | `default` | Profile used to edit the target. The target is always written with a token. |
+| `where`, `objectIds`, `geometry`, `geometryType`, `inSR`, `spatialRel`, `distance`, `units`, `time`, `gdbVersion`, `historicMoment`, `datumTransformation`, `sqlFormat` | `where=1=1` | Source filter, passed to the source layer's `/query` as-is (same names and formats as the REST API). Can also be sent together as a JSON object in `query`. |
+| `mode` | `append` | `append`, `truncate` (delete target features matching `target_where`, then add), or `upsert` (update features whose `upsert_key` matches, add the rest). |
+| `upsert_key` | | Target field name(s), comma-separated, matched against the values copied from the source. |
+| `delete_missing` | `no` | Upsert only: delete target features in scope whose key is not in the source result. Skipped if any read or write failed. |
+| `target_where` | `1=1` | Scope on the target for `truncate`, upsert matching and `delete_missing`. |
+| `field_map` | | JSON `{"SOURCE_FIELD": "TARGET_FIELD"}`; `null` skips a field. Other fields match by name, case-insensitively. |
+| `exclude` | | Comma-separated source fields to skip. |
+| `static_values` | | JSON `{"TARGET_FIELD": value}` written on every feature, e.g. `{"SOURCE_SYSTEM": "County"}`. |
+| `attachments` | `no` | Copy attachments. On upsert updates, attachments already on the target (same name and size) are skipped, not duplicated. |
+| `preserve_globalids` | `no` | Keep source GlobalIDs (`useGlobalIds`). With upsert, features are matched on GlobalID. |
+| `rollback` | `no` | `rollbackOnFailure` for each edit batch. |
+| `batch` | `100` | Features per edit request (1 to 2000). Reads are also capped at the source's `maxRecordCount`. |
+| `allow_empty` | `no` | `truncate` and `delete_missing` refuse to run when the source query matches nothing, unless this is `yes`. |
+| `dry_run` | `no` | Report the field mapping and what would be added, updated and deleted, without editing. |
+
+Geometry is requested in the target layer's spatial reference, so the source server does the reprojection. Geometry types must match; copying into a table drops geometry. Object IDs, editor tracking and other read-only target fields are never written.
+
+Credentials are configured as profiles in the environment, never passed in the request:
+
+| Profile | Variables |
+|---|---|
+| `default` | `ARCGIS_PORTAL_URL` (default `https://www.arcgis.com`), then `ARCGIS_USER` + `ARCGIS_PASSWORD`, or `ARCGIS_CLIENT_ID` + `ARCGIS_CLIENT_SECRET`, or `ARCGIS_TOKEN` |
+| any name, e.g. `city` | the same variables with the name inserted: `ARCGIS_CITY_PORTAL_URL`, `ARCGIS_CITY_USER`, ... plus `ARCGIS_CITY_TOKEN_HOSTS` for federated server hosts that differ from the portal host |
+
+A profile's token is only sent to ArcGIS Online, that profile's portal host and token hosts, `ARCGIS_PORTAL_URL`, and `ARCGIS_TOKEN_HOSTS`. Username/password tokens are requested with `client=referer`; set `ARCGIS_REFERER` if your portal restricts referers.
+
+Not handled: related tables and relationship classes, schema creation (the target layer must exist), and string, domain or length mismatches beyond the warnings printed at the start.
+
 # Updating dependencies
 The image installs `requirements.lock`, which pins every package with hashes. After editing `requirements.txt`, or to pick up security fixes:
 

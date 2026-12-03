@@ -85,11 +85,12 @@ def _token_hosts() -> set:
     return hosts
 
 
-def token_allowed(url: str) -> bool:
+def token_allowed(url: str, extra_hosts=()) -> bool:
     """Return True if an ArcGIS token may be sent to this URL.
 
     Tokens are only sent over https to ArcGIS Online, the configured portal,
-    or hosts listed in ARCGIS_TOKEN_HOSTS. Without this check, any caller with
+    hosts listed in ARCGIS_TOKEN_HOSTS, or extra_hosts (the portal and token
+    hosts of a named credential profile). Without this check, any caller with
     the API key could make the server send its ArcGIS token to a host they
     control by passing that host as the layer or attachment URL.
     """
@@ -99,4 +100,4 @@ def token_allowed(url: str) -> bool:
         return False
     if host == 'arcgis.com' or host.endswith('.arcgis.com'):
         return True
-    return host in _token_hosts()
+    return host in _token_hosts() or host in {h.lower() for h in extra_hosts}
